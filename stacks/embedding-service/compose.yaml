@@ -5,7 +5,7 @@
 # NVIDIA GPU:         docker compose -f compose.yaml -f compose.gpu.yaml up -d --wait
 
 x-tei: &tei
-  image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.9.4
+  image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.0
   restart: unless-stopped
   # API_KEY and HF_TOKEN are optional. TEI treats an empty API_KEY as a key
   # that never matches, so both are only exported when they are set.
