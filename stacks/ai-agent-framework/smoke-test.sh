@@ -35,8 +35,14 @@ echo "    ok: $ping"
 echo "2/3 Ollama completion with $MODEL ($OLLAMA_URL)"
 if ! curl -fsS --max-time 10 "$OLLAMA_URL/api/tags" | grep -q "\"name\":\"$MODEL\""; then
   echo "    model not present yet, pulling $MODEL"
-  curl -fsS --max-time 900 "$OLLAMA_URL/api/pull" -d "{\"model\":\"$MODEL\",\"stream\":false}" >/dev/null \
-    || fail "could not pull $MODEL"
+  # Retry: a pull talks to registry.ollama.ai, where a dropped connection is not a stack failure.
+  try=1
+  until curl -fsS --max-time 900 "$OLLAMA_URL/api/pull" \
+    -d "{\"model\":\"$MODEL\",\"stream\":false}" | grep -q '"status":"success"'; do
+    [ "$try" -lt 3 ] || fail "could not pull $MODEL after $try attempts"
+    try=$((try + 1))
+    sleep 5
+  done
 fi
 curl -fsS --max-time 300 "$OLLAMA_URL/api/generate" \
   -d "{\"model\":\"$MODEL\",\"prompt\":\"Reply with one word: what colour is the sky on a clear day?\",\"stream\":false,\"options\":{\"num_predict\":16,\"temperature\":0}}" \

@@ -2,7 +2,7 @@
 # Checks a running LLM Chatbot stack end to end. Starts nothing.
 #   ./smoke-test.sh            (reads .env in this directory if present)
 # 1. Ollama API answers
-# 2. A small test model is pulled (SMOKE_MODEL, default: DEFAULT_MODEL, then qwen2.5:0.5b)
+# 2. A small test model is present, or gets pulled (SMOKE_MODEL, default: DEFAULT_MODEL, then qwen2.5:0.5b)
 # 3. Ollama returns a real completion for a prompt
 # 4. Open WebUI /health reports status true and the UI is served
 # 5. Only if SMOKE_WEBUI_SIGNUP=true (CI, empty volumes): creates an account, which becomes the
@@ -29,10 +29,18 @@ echo "1/4 Ollama API at $OLLAMA_URL"
 version=$(curl -fsS --max-time 10 "$OLLAMA_URL/api/version") || fail "Ollama API not reachable"
 echo "    $version"
 
-echo "2/4 Pull $MODEL (no-op if model-pull already fetched it)"
-curl -fsS --max-time 900 "$OLLAMA_URL/api/pull" \
-  -d "{\"model\":\"$MODEL\",\"stream\":false}" | grep -q '"status":"success"' \
-  || fail "could not pull $MODEL"
+echo "2/4 Model $MODEL (pulled only if model-pull has not fetched it yet)"
+if ! curl -fsS --max-time 10 "$OLLAMA_URL/api/tags" | grep -qE "\"name\":\"$MODEL(:latest)?\""; then
+  echo "    model not present yet, pulling $MODEL"
+  # Retry: a pull talks to registry.ollama.ai, where a dropped connection is not a stack failure.
+  try=1
+  until curl -fsS --max-time 900 "$OLLAMA_URL/api/pull" \
+    -d "{\"model\":\"$MODEL\",\"stream\":false}" | grep -q '"status":"success"'; do
+    [ "$try" -lt 3 ] || fail "could not pull $MODEL after $try attempts"
+    try=$((try + 1))
+    sleep 5
+  done
+fi
 curl -fsS --max-time 10 "$OLLAMA_URL/api/tags" | grep -q "\"name\":\"$MODEL" \
   || fail "$MODEL not listed in /api/tags"
 echo "    ok"
