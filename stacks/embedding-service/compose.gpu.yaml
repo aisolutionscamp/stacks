@@ -7,7 +7,7 @@
 # Its entrypoint script may run ldconfig, so the root filesystem stays writable.
 
 x-tei-gpu: &tei-gpu
-  image: ghcr.io/huggingface/text-embeddings-inference:cuda-1.9.4
+  image: ghcr.io/huggingface/text-embeddings-inference:cuda-1.10.0
   read_only: false
   entrypoint:
     - /bin/sh
